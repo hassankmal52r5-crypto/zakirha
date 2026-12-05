@@ -198,9 +198,14 @@ var HEAD_RE=/^(objectives?|learning objectives|learning outcomes|outline|agenda|
 function isFrontMatter(p,idx){
   var t=String(p).replace(/\s+/g," ").trim();
   if(!t)return true;
-  if(/prepared by|presented by|copyright|all rights reserved/i.test(t))return true;
+  if(/prep[ae]red\s*by|presented\s+by|copy\s*right|all rights reserved/i.test(t))return true;
   if(HEAD_RE.test(t))return true;
-  if(idx<3&&t.length<=120&&/\b(Dr|Prof|Professor|MD|PhD|MSc|BSc)\b/i.test(t))return true;
+  var w=toks(t);
+  if(/^(dr|prof|professor)\b/i.test(t)&&w.length<=8&&!/[.!؟?…]$/.test(t))return true;
+  if(w.length<=8&&t.length<=60&&!/[.!؟?…;,،]$/.test(t)&&/[A-Za-z]/.test(t)){
+    var caps=w.filter(function(x){return /^[A-Z]/.test(x)}).length;
+    if(t.indexOf("/")>=0||caps/w.length>=0.5)return true;
+  }
   return false;
 }
 function cleanParasText(text){

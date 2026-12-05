@@ -1,5 +1,5 @@
 const PREFIX = "zakirha-";
-const CACHE = PREFIX + "v2";
+const CACHE = PREFIX + "v3";
 const ASSETS = ["./", "index.html", "manifest.webmanifest", "icon.svg"];
 const LIBS = [
   "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",

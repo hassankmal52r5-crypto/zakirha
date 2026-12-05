@@ -194,6 +194,21 @@ function makeMcq(text,n){
 /* ---------- helpers ---------- */
 function wc(t){return toks(t).length}
 function isEnglish(t){var l=(t.match(/[A-Za-z]/g)||[]).length,a=(t.match(/[\u0600-\u06FF]/g)||[]).length;return l>40&&l>a*2}
+var HEAD_RE=/^(objectives?|learning objectives|learning outcomes|outline|agenda|contents|table of contents|introduction|overview|summary|conclusion|references|recommended reading|thank you|thanks|questions?|any questions?|slide\s*\d+|\d+)\s*[.:?]*$/i;
+function isFrontMatter(p,idx){
+  var t=String(p).replace(/\s+/g," ").trim();
+  if(!t)return true;
+  if(/prepared by|presented by|copyright|all rights reserved/i.test(t))return true;
+  if(HEAD_RE.test(t))return true;
+  if(idx<3&&t.length<=120&&/\b(Dr|Prof|Professor|MD|PhD|MSc|BSc)\b/i.test(t))return true;
+  return false;
+}
+function cleanParasText(text){
+  var ps=String(text).split(/\n{1,}/),out=[];
+  for(var i=0;i<ps.length;i++){var p=ps[i].trim();if(!isFrontMatter(p,i))out.push(p)}
+  return out;
+}
+function cleanText(l){return cleanParasText(l.text).join("\n")}
 function dropTitle(units,kind){
   if(kind==="slide"||kind==="page"){
     if(units.length>1&&wc(units[0])<=30&&!String(units[0]).split("\n").some(function(l){return wc(l)>=6&&/[.!?؟]$/.test(l.trim())})&&units.slice(1).some(function(u){return wc(u)>0}))return {units:units.slice(1),off:1};
@@ -434,6 +449,7 @@ function vLec(lid){
   tabs.forEach(function(t){tb.appendChild(h("button",{class:tab===t[0]?"on":"",onclick:function(){tab=t[0];vLec(lid)}},t[1]))});
   app.appendChild(tb);
   var box=h("div");app.appendChild(box);
+  if(isEnglish(l.text)){tb.dir="ltr";box.dir="ltr"}
   if(tab==="learn")tabLearn(box,l);
   else if(tab==="notes")tabNotes(box,l);
   else if(tab==="recall")tabRecall(box,l);
@@ -441,7 +457,7 @@ function vLec(lid){
   else tabProg(box,l,s);
 }
 function tabLearn(box,l){
-  var paras=String(l.text).split(/\n{1,}/).map(function(p){return p.trim()}).filter(Boolean);
+  var paras=cleanParasText(l.text);
   if(!paras.length){box.appendChild(h("div",{class:"card mut"},"مفيش نص في المحاضرة دي."));return}
   var chunk=[];
   paras.forEach(function(p,i){
@@ -454,15 +470,44 @@ function tabLearn(box,l){
   var done=!!S.done[l.id];
   box.appendChild(h("button",{class:"btn"+(done?" s":""),style:"margin-top:4px",onclick:function(){if(S.done[l.id])delete S.done[l.id];else S.done[l.id]=1;save();vLec(l.id)}},done?"✓ قريتها":"✓ علّمها كمقروءة"));
 }
+var notesTop=false;
 function tabNotes(box,l){
-  var ta=h("textarea",{class:"notes",placeholder:"اكتب نوتس المحاضرة هنا…"});
-  ta.value=S.notes[l.id]||"";
-  var tm;
-  ta.oninput=function(){clearTimeout(tm);var v=ta.value;tm=setTimeout(function(){S.notes[l.id]=v;save()},400)};
-  box.appendChild(h("div",{class:"card"},ta));
+  var text=cleanText(l);
+  var sc=scoreSents(text);
+  if(!sc.length){box.appendChild(h("div",{class:"card mut"},"مفيش نص في المحاضرة دي."));return}
+  var ranked=sc.slice().sort(function(a,b){return b.v-a.v}).slice(0,30);
+  var n=ranked.length,c1=Math.max(1,Math.round(n*0.34)),c2=Math.max(c1+1,Math.round(n*0.7));
+  ranked.forEach(function(x,r){x.tier=r<c1?1:(r<c2?2:3)});
+  box.appendChild(h("div",{class:"card"},
+    h("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},
+      h("div",{dir:"rtl",style:"text-align:right"},
+        h("b",{},"Notes · نقاط المحاضرة"),
+        h("div",{class:"mut",style:"font-size:12.5px"},"نقاط مجمّعة تلقائيًا من المحاضرة ومترتبة حسب الأهمية.")),
+      h("button",{class:"btn s sm",onclick:function(){notesTop=!notesTop;vLec(l.id)}},notesTop?"عرض الكل":"الأهم بس"))));
+  var tiers=[[1,"★ الأهم · Must know"],[2,"مهم · Important"],[3,"تفاصيل · Extra"]];
+  var k=0;
+  tiers.forEach(function(tr){
+    if(notesTop&&tr[0]>1)return;
+    var L=ranked.filter(function(x){return x.tier===tr[0]});
+    if(!L.length)return;
+    box.appendChild(h("div",{class:"mut",style:"margin:10px 2px 4px;font-size:13px;font-weight:700"},tr[1]));
+    L.forEach(function(x){k++;box.appendChild(h("div",{class:"card sec"},h("p",{dir:"auto"},k+". "+x.s)))});
+  });
+  if(!notesTop){
+    var defs=definitions(text).slice(0,8);
+    if(defs.length){
+      var card=h("div",{class:"card"},h("div",{class:"mut",style:"font-size:13px;font-weight:700;margin-bottom:6px"},"مصطلحات أساسية · Key terms"));
+      defs.forEach(function(d){
+        var p=h("p",{dir:"auto",style:"margin:4px 0"});
+        p.appendChild(h("b",{},d.term));p.appendChild(document.createTextNode(" — "+d.def));
+        card.appendChild(p);
+      });
+      box.appendChild(card);
+    }
+  }
 }
 function tabRecall(box,l){
-  runQuiz(box,makeMcq(l.text,8),l);
+  runQuiz(box,makeMcq(cleanText(l),8),l);
 }
 function runQuiz(box,qs,l){
   if(!qs.length){box.appendChild(h("div",{class:"card mut",style:"text-align:center"},"النص مش كفاية لأسئلة اختيار من متعدد — جرب محاضرة فيها تفاصيل أكتر."));return}

@@ -328,6 +328,7 @@ function hdrLec(s,l){
 
 /* ---------- home ---------- */
 function vHome(){
+  if(window.pomoUnoffer)window.pomoUnoffer();
   hdrHome();app.innerHTML="";
   if(!S.subjects.length){
     app.appendChild(h("div",{class:"card",style:"text-align:center;padding:38px 20px"},
@@ -351,6 +352,7 @@ function vHome(){
 
 /* ---------- subject ---------- */
 function vSubj(sid){
+  if(window.pomoUnoffer)window.pomoUnoffer();
   var s=subj(sid);if(!s){goHome();return}
   hdrSubj(s);app.innerHTML="";
   var ls=lecOf(sid);
@@ -426,6 +428,7 @@ function vLec(lid){
   var l=LECS[lid];if(!l){goHome();return}
   var s=subj(l.sid);if(!s){goHome();return}
   hdrLec(s,l);app.innerHTML="";setDock(null);
+  if(window.pomoOffer)window.pomoOffer();
   var tabs=[["learn","Learn"],["notes","Notes"],["recall","Recall"],["mistake","Mistake"],["prog","Progress"]];
   var tb=h("div",{class:"tabs"});
   tabs.forEach(function(t){tb.appendChild(h("button",{class:tab===t[0]?"on":"",onclick:function(){tab=t[0];vLec(lid)}},t[1]))});

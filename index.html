@@ -474,6 +474,7 @@ var notesTop=false;
 function tabNotes(box,l){
   var text=cleanText(l);
   var sc=scoreSents(text);
+  var seenS={};sc=sc.filter(function(x){var k=normAr(x.s);if(seenS[k])return false;seenS[k]=1;return true});
   if(!sc.length){box.appendChild(h("div",{class:"card mut"},"مفيش نص في المحاضرة دي."));return}
   var ranked=sc.slice().sort(function(a,b){return b.v-a.v}).slice(0,30);
   var n=ranked.length,c1=Math.max(1,Math.round(n*0.34)),c2=Math.max(c1+1,Math.round(n*0.7));
